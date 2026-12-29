@@ -254,6 +254,7 @@ export function SessionPage() {
     if (withinBlock) return withinBlock
     if (currentBlock === 'warmup') return dayPlan.exercises[0]
     if (currentBlock === 'main' && currentRound >= ROUNDS) return COOLDOWN_EXERCISES[0]
+    if (currentBlock === 'main') return blockExercises[0]  // siguiente ronda empieza desde el primer ejercicio
     return null
   })()
 
@@ -426,24 +427,57 @@ export function SessionPage() {
             >⏭</button>
           </div>
 
-          {phase !== 'prepare' && (
-            <div>
-              <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.3)', textAlign: 'center', marginBottom: 8, letterSpacing: 1 }}>
-                {currentBlock === 'warmup' ? 'CALENTAMIENTO' : currentBlock === 'cooldown' ? 'ENFRIAMIENTO' : 'EJERCICIOS'}
+          <div style={{ marginTop: 4 }}>
+            {/* Serie badge — solo visible en bloque principal */}
+            {currentBlock === 'main' && (
+              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}>
+                <div style={{
+                  display: 'flex', alignItems: 'center', gap: 10,
+                  background: `${accentColor}22`,
+                  border: `1.5px solid ${accentColor}66`,
+                  borderRadius: 100,
+                  padding: '8px 20px',
+                }}>
+                  <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', fontWeight: 600, letterSpacing: 1 }}>SERIE</span>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    {Array.from({ length: ROUNDS }, (_, i) => (
+                      <div key={i} style={{
+                        width: 28, height: 28, borderRadius: '50%',
+                        background: i + 1 < currentRound ? accentColor
+                          : i + 1 === currentRound ? '#fff'
+                          : 'rgba(255,255,255,0.12)',
+                        border: i + 1 === currentRound ? `2px solid ${accentColor}` : '2px solid transparent',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        fontSize: 12, fontWeight: 800,
+                        color: i + 1 < currentRound ? '#fff' : i + 1 === currentRound ? '#0f0f1a' : 'rgba(255,255,255,0.3)',
+                        transition: 'all 0.3s',
+                      }}>{i + 1}</div>
+                    ))}
+                  </div>
+                </div>
               </div>
-              <div style={{ display: 'flex', gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
-                {blockExercises.map((ex, i) => (
-                  <div key={ex.id} title={ex.name} style={{
-                    width: 10, height: 10, borderRadius: '50%',
-                    background: i < currentExerciseIndex ? accentColor
-                      : i === currentExerciseIndex ? '#fff'
-                      : 'rgba(255,255,255,0.15)',
-                    transition: 'background 0.3s',
-                  }} />
-                ))}
+            )}
+
+            {/* Dots de progreso de ejercicios */}
+            {phase !== 'prepare' && (
+              <div>
+                <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.3)', textAlign: 'center', marginBottom: 8, letterSpacing: 1 }}>
+                  {currentBlock === 'warmup' ? 'CALENTAMIENTO' : currentBlock === 'cooldown' ? 'ENFRIAMIENTO' : 'EJERCICIOS'}
+                </div>
+                <div style={{ display: 'flex', gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
+                  {blockExercises.map((ex, i) => (
+                    <div key={ex.id} title={ex.name} style={{
+                      width: 10, height: 10, borderRadius: '50%',
+                      background: i < currentExerciseIndex ? accentColor
+                        : i === currentExerciseIndex ? '#fff'
+                        : 'rgba(255,255,255,0.15)',
+                      transition: 'background 0.3s',
+                    }} />
+                  ))}
+                </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       )}
     </div>
