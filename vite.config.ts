@@ -13,7 +13,7 @@ export default defineConfig({
         name: 'Tai Chi en Silla',
         short_name: 'TaiChi',
         description: 'Plan de ejercicios Tai Chi adaptado en silla — 6 días/semana, 25 minutos',
-        start_url: '/',
+        start_url: '/taichi-app/',
         display: 'standalone',
         orientation: 'portrait',
         theme_color: '#1a1a2e',
