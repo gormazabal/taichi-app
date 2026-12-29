@@ -398,7 +398,24 @@ export function SessionPage() {
             )}
           </div>
 
-          <CircularTimer secondsLeft={secondsLeft} progress={progress} phase={phase} />
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 16 }}>
+            <CircularTimer secondsLeft={secondsLeft} progress={progress} phase={phase} />
+            {currentBlock === 'main' && (
+              <div style={{
+                display: 'flex', flexDirection: 'column', alignItems: 'center',
+                background: `${accentColor}18`,
+                border: `2px solid ${accentColor}`,
+                borderRadius: 20,
+                padding: '14px 18px',
+                minWidth: 72,
+                boxShadow: `0 0 24px ${accentColor}44`,
+              }}>
+                <span style={{ fontSize: 11, letterSpacing: 2, color: 'rgba(255,255,255,0.5)', fontWeight: 700, marginBottom: 2 }}>SERIE</span>
+                <span style={{ fontSize: 60, fontWeight: 900, color: accentColor, lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>{currentRound}</span>
+                <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.4)', fontWeight: 600, marginTop: 2 }}>de {ROUNDS}</span>
+              </div>
+            )}
+          </div>
 
           <div style={{ display: 'flex', gap: 12, justifyContent: 'center', margin: '20px 0' }}>
             <button
@@ -428,36 +445,6 @@ export function SessionPage() {
           </div>
 
           <div style={{ marginTop: 4 }}>
-            {/* Serie badge — solo visible en bloque principal */}
-            {currentBlock === 'main' && (
-              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}>
-                <div style={{
-                  display: 'flex', alignItems: 'center', gap: 10,
-                  background: `${accentColor}22`,
-                  border: `1.5px solid ${accentColor}66`,
-                  borderRadius: 100,
-                  padding: '8px 20px',
-                }}>
-                  <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', fontWeight: 600, letterSpacing: 1 }}>SERIE</span>
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    {Array.from({ length: ROUNDS }, (_, i) => (
-                      <div key={i} style={{
-                        width: 28, height: 28, borderRadius: '50%',
-                        background: i + 1 < currentRound ? accentColor
-                          : i + 1 === currentRound ? '#fff'
-                          : 'rgba(255,255,255,0.12)',
-                        border: i + 1 === currentRound ? `2px solid ${accentColor}` : '2px solid transparent',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        fontSize: 12, fontWeight: 800,
-                        color: i + 1 < currentRound ? '#fff' : i + 1 === currentRound ? '#0f0f1a' : 'rgba(255,255,255,0.3)',
-                        transition: 'all 0.3s',
-                      }}>{i + 1}</div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-
             {/* Dots de progreso de ejercicios */}
             {phase !== 'prepare' && (
               <div>
