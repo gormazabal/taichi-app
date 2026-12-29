@@ -6,22 +6,39 @@ import {
   WARMUP_EXERCISES, COOLDOWN_EXERCISES, Exercise,
 } from '../data/exercises'
 
+// Singleton AudioContext — iOS suspende un contexto nuevo sin gesto previo
+let _ctx: AudioContext | null = null
+function getCtx(): AudioContext | null {
+  try {
+    if (!_ctx) _ctx = new AudioContext()
+    if (_ctx.state === 'suspended') _ctx.resume()
+    return _ctx
+  } catch { return null }
+}
+// Desbloquear en el primer tap del usuario
+if (typeof window !== 'undefined') {
+  const unlock = () => { getCtx(); window.removeEventListener('touchstart', unlock) }
+  window.addEventListener('touchstart', unlock, { once: true })
+}
+
 function beep(freq: number, duration: number, vol = 0.3) {
   try {
-    const ctx = new AudioContext()
+    const ctx = getCtx()
+    if (!ctx) return
     const osc = ctx.createOscillator()
     const gain = ctx.createGain()
     osc.connect(gain)
     gain.connect(ctx.destination)
     osc.frequency.value = freq
-    gain.gain.value = vol
+    gain.gain.setValueAtTime(vol, ctx.currentTime)
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration)
     osc.start()
     osc.stop(ctx.currentTime + duration)
-    osc.onended = () => ctx.close()
   } catch { /* silently ignore */ }
 }
 
 function tick() { beep(1200, 0.06, 0.15) }
+function countdown() { beep(1050, 0.12, 0.3) }
 
 function getBlockExercises(block: WorkoutBlock, dayIndex: number): Exercise[] {
   if (block === 'warmup') return WARMUP_EXERCISES
@@ -114,7 +131,7 @@ export function useTimer() {
       const next = Math.max(0, secondsLeft - 1)
       setSecondsLeft(next)
       if (phase === 'prepare' && next > 0) tick()
-      if (phase === 'work' && next === 5) beep(1050, 0.12, 0.25)
+      if (phase === 'work' && next <= 5 && next > 0) countdown()
       if (secondsLeft <= 1) advance()
     }, 1000)
 
