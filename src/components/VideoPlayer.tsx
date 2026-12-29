@@ -13,20 +13,22 @@ export function VideoPlayer({ exercise, compact }: Props) {
 
   if (exercise.videoSrc && !failed) {
     const isGif = exercise.videoSrc.toLowerCase().endsWith('.gif')
+    // videoSrc starts with '/' — replace with BASE_URL so paths work in subdirectory deploys
+    const resolvedSrc = import.meta.env.BASE_URL + exercise.videoSrc.replace(/^\//, '')
     return (
       <div style={{ width: '100%', maxHeight: maxH, borderRadius: 12, overflow: 'hidden', background: '#000', display: 'flex', justifyContent: 'center' }}>
         {isGif ? (
           <img
-            key={exercise.videoSrc}
-            src={exercise.videoSrc}
+            key={resolvedSrc}
+            src={resolvedSrc}
             alt={exercise.name}
             onError={() => setFailed(true)}
             style={{ maxWidth: '100%', maxHeight: maxH, display: 'block', objectFit: 'contain' }}
           />
         ) : (
           <video
-            key={exercise.videoSrc}
-            src={exercise.videoSrc}
+            key={resolvedSrc}
+            src={resolvedSrc}
             autoPlay loop muted playsInline
             onError={() => setFailed(true)}
             style={{ maxWidth: '100%', maxHeight: maxH, display: 'block' }}
