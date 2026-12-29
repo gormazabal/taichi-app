@@ -2,26 +2,40 @@
 
 Objetivo: publicar la app como PWA instalable en el móvil, con soporte offline.
 
+**URL en producción:** `https://gormazabal.github.io/taichi-app/`
+
 ---
 
 ## Estado actual
 
 | Item | Estado |
 |------|--------|
-| `vite-plugin-pwa` instalado | ✅ |
-| `vite-plugin-pwa` configurado en `vite.config.ts` | ❌ (pendiente) |
-| `manifest.json` creado | ✅ |
-| Iconos `icon-192.png` / `icon-512.png` | ❌ (pendiente) |
-| Build de producción | ✅ (carpeta `dist/` existe) |
-| Hosting | ❌ (pendiente) |
+| `vite-plugin-pwa` configurado en `vite.config.ts` | ✅ |
+| Iconos `icon-192.png` / `icon-512.png` en `public/` | ✅ generados con script Node.js |
+| `apple-touch-icon` en `index.html` | ✅ |
+| `start_url` correcto para GitHub Pages (`/taichi-app/`) | ✅ |
+| Rutas de GIFs corregidas para subdirectorio | ✅ |
+| Build de producción (`npm run build`) | ✅ |
+| Hosting en GitHub Pages | ✅ rama `gh-pages`, repo público |
+| PWA instalable en iOS (Safari) | ✅ |
+| Soporte offline (Service Worker Workbox) | ✅ |
 
 ---
 
-## Paso 1 — Configurar `vite-plugin-pwa`
+## Cómo redesplegar
 
-El plugin está instalado pero `vite.config.ts` solo tiene el plugin de React. Hay que registrarlo para activar el Service Worker y el manifiesto gestionado por Vite.
+```bash
+npm run deploy
+```
 
-**`vite.config.ts` resultante:**
+Este comando ejecuta `predeploy` (build) y luego publica `dist/` en la rama `gh-pages`.
+GitHub Pages sirve la nueva versión en ~1-2 minutos.
+
+---
+
+## Decisiones de arquitectura
+
+### `vite.config.ts`
 
 ```ts
 import { defineConfig } from 'vite'
@@ -29,6 +43,7 @@ import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
+  base: '/taichi-app/',   // necesario para GitHub Pages en subdirectorio
   plugins: [
     react(),
     VitePWA({
@@ -37,8 +52,7 @@ export default defineConfig({
       manifest: {
         name: 'Tai Chi en Silla',
         short_name: 'TaiChi',
-        description: 'Plan de ejercicios Tai Chi adaptado en silla — 6 días/semana, 25 minutos',
-        start_url: '/',
+        start_url: '/taichi-app/',   // debe coincidir con base
         display: 'standalone',
         orientation: 'portrait',
         theme_color: '#1a1a2e',
@@ -49,187 +63,77 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // Cachear todo el contenido estático (JS, CSS, imágenes, GIFs)
         globPatterns: ['**/*.{js,css,html,ico,png,svg,gif}'],
-        // Los GIFs son grandes; aumentar el límite de tamaño (default: 2 MB)
-        maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
+        maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,  // GIFs superan el límite por defecto de 2 MB
       },
     }),
   ],
 })
 ```
 
-**Por qué `maximumFileSizeToCacheInBytes`:** los GIFs de ejercicios superan el límite por defecto de Workbox (2 MB). Sin esto, los videos no se cachean y la app no funciona offline.
+### Polyfill de `crypto` para Node.js 18
 
----
+`workbox-build` usa `serialize-javascript` que requiere `globalThis.crypto`, no disponible
+como global en Node.js 18 sin flag especial. Solución: preload en `scripts/crypto-polyfill.cjs`
+inyectado en el script `build` de `package.json`:
 
-## Paso 2 — Crear los iconos
-
-La app necesita `public/icon-192.png` y `public/icon-512.png`. Sin ellos el navegador ignora el manifiesto y no muestra el prompt de instalación.
-
-**Opciones:**
-
-### Opción A — Desde la web (más rápido)
-1. Ir a [https://favicon.io/favicon-generator/](https://favicon.io/favicon-generator/) o [https://realfavicongenerator.net/](https://realfavicongenerator.net/)
-2. Subir una imagen de Tai Chi o generar con texto "TC"
-3. Descargar y renombrar a `icon-192.png` y `icon-512.png`
-4. Copiar a `public/`
-
-### Opción B — Con ImageMagick (desde terminal)
-```bash
-# Crear un icono simple con texto si no tienes imagen base
-convert -size 512x512 xc:'#1a1a2e' \
-  -fill '#c9a96e' -font Liberation-Sans -pointsize 180 \
-  -gravity center -annotate 0 '太\n极' \
-  public/icon-512.png
-
-convert public/icon-512.png -resize 192x192 public/icon-192.png
+```json
+"build": "tsc -b && node --require ./scripts/crypto-polyfill.cjs node_modules/.bin/vite build"
 ```
 
-### Opción C — Con un archivo PNG propio
-```bash
-# Si tienes un logo en logo.png:
-cp logo.png public/icon-512.png
-convert public/icon-512.png -resize 192x192 public/icon-192.png
+### Rutas de GIFs
+
+Los `videoSrc` en `exercises.ts` usan rutas absolutas (`/videos/x.gif`). Con `base: '/taichi-app/'`
+esas rutas apuntarían a la raíz del dominio en vez del subdirectorio. El fix está en `VideoPlayer.tsx`:
+
+```ts
+const resolvedSrc = import.meta.env.BASE_URL + exercise.videoSrc.replace(/^\//, '')
 ```
 
----
+### `apple-touch-icon`
 
-## Paso 3 — Build de producción
+iOS Safari no usa los iconos del manifest para la pantalla de inicio — requiere la etiqueta
+`<link rel="apple-touch-icon">` en el HTML. Sin esto el ícono aparece como captura de pantalla.
 
-```bash
-npm run build
-```
+### Un solo `<link rel="manifest">`
 
-Esto genera la carpeta `dist/` con:
-- `index.html`
-- Assets hasheados (JS, CSS)
-- `sw.js` — Service Worker generado por Workbox
-- `manifest.webmanifest` — manifiesto PWA
-- Todos los GIFs de `public/videos/`
-
-**Verificación local antes de desplegar:**
-```bash
-npm run preview
-# Abrir http://localhost:4173 en el móvil (misma red WiFi)
-```
+El `public/manifest.json` original fue eliminado. Vite-plugin-pwa genera `manifest.webmanifest`
+automáticamente; tener dos manifests en el HTML causaba que iOS usara el primero (con
+`start_url: "/"` incorrecto).
 
 ---
 
-## Paso 4 — Hosting
+## Instalar en el móvil
 
-La app es 100% estática (sin backend), por lo que cualquier CDN sirve. Las opciones más simples:
+### iOS (Safari) — único método válido
+1. Abrir `https://gormazabal.github.io/taichi-app/` en **Safari** (Chrome en iOS no puede instalar PWAs)
+2. Tocar el botón Compartir (□↑) en la barra inferior
+3. Desplazarse y tocar **"Añadir a pantalla de inicio"**
+4. Confirmar y tocar **"Añadir"**
 
-### Opción A — GitHub Pages (recomendado si ya usas GitHub)
+> Si la app ya estaba instalada con una versión anterior: eliminarla primero desde la pantalla de inicio
+> (mantener presionado → Eliminar app) y volver a instalar.
 
-**Ventajas:** gratuito, integrado con el repo, URL estable.
-
-1. Subir el repo a GitHub (si no está):
-   ```bash
-   git remote add origin https://github.com/TU_USUARIO/taichi-app.git
-   git push -u origin main
-   ```
-
-2. Instalar el helper de despliegue:
-   ```bash
-   npm install --save-dev gh-pages
-   ```
-
-3. Agregar scripts en `package.json`:
-   ```json
-   "scripts": {
-     "predeploy": "npm run build",
-     "deploy": "gh-pages -d dist"
-   }
-   ```
-
-4. Si el repo no está en la raíz del dominio, ajustar `base` en `vite.config.ts`:
-   ```ts
-   export default defineConfig({
-     base: '/taichi-app/',   // nombre del repositorio
-     plugins: [ ... ]
-   })
-   ```
-
-5. Desplegar:
-   ```bash
-   npm run deploy
-   ```
-
-6. En GitHub → Settings → Pages → Source: seleccionar rama `gh-pages`.
-
-**URL resultante:** `https://TU_USUARIO.github.io/taichi-app/`
-
----
-
-### Opción B — Netlify (más simple, deploy con drag & drop)
-
-1. Hacer `npm run build`
-2. Ir a [https://app.netlify.com/drop](https://app.netlify.com/drop)
-3. Arrastrar la carpeta `dist/` al navegador
-4. Netlify entrega una URL pública en segundos
-
-**Para deploys automáticos desde Git:**
-- Conectar el repo en Netlify
-- Build command: `npm run build`
-- Publish directory: `dist`
-
----
-
-### Opción C — Vercel
-
-```bash
-npm install -g vercel
-vercel --prod
-```
-
-Sigue el asistente interactivo. Detecta Vite automáticamente.
-
----
-
-## Paso 5 — Instalar en el móvil
-
-Una vez la app esté en HTTPS:
-
-**Android (Chrome):**
+### Android (Chrome)
 1. Abrir la URL en Chrome
-2. Aparece banner "Agregar a pantalla de inicio" automáticamente
-3. O tocar menú (⋮) → "Instalar app"
-
-**iOS (Safari):**
-1. Abrir la URL en Safari (no Chrome)
-2. Tocar el botón Compartir (□↑)
-3. "Agregar a pantalla de inicio"
-4. Confirmar nombre y tocar "Agregar"
-
-> **Nota iOS:** Safari en iOS requiere HTTPS para instalar PWAs. GitHub Pages, Netlify y Vercel lo incluyen automáticamente.
+2. Aparece banner automático o menú (⋮) → "Instalar app"
 
 ---
 
-## Paso 6 — Verificar funcionamiento offline
+## Verificar funcionamiento offline
 
 1. Instalar la app en el móvil
-2. Abrir DevTools en Chrome (desktop) → Application → Service Workers → verificar que está activo
-3. Poner el móvil en modo avión
-4. Abrir la app — debe funcionar completamente sin conexión
+2. Poner el móvil en modo avión
+3. Abrir la app — debe funcionar completamente sin conexión (GIFs incluidos)
 
----
-
-## Checklist final
-
-- [ ] `vite-plugin-pwa` configurado en `vite.config.ts`
-- [ ] `icon-192.png` y `icon-512.png` en `public/`
-- [ ] `npm run build` sin errores
-- [ ] `npm run preview` funciona localmente
-- [ ] App subida a hosting HTTPS
-- [ ] PWA instalable en Android/iOS
-- [ ] App funciona en modo avión (caché Workbox)
+Para inspeccionar en desktop: Chrome DevTools → Application → Service Workers → verificar estado `activated`.
 
 ---
 
 ## Notas de tamaño
 
-Los GIFs actuales en `public/videos/` pueden sumar varios MB. Si el tiempo de carga inicial es lento:
-- Comprimir GIFs con [Squoosh](https://squoosh.app/) o `gifsicle -O3`
-- Considerar convertir a WebP animado (mejor compresión que GIF)
-- O cargar los GIFs bajo demanda en lugar de pre-cachearlos todos
+Los GIFs suman ~37 MB en total (caché de Workbox). En la primera carga se descargan en background.
+Si el rendimiento fuera un problema a futuro:
+- Comprimir con `gifsicle -O3` o Squoosh
+- Convertir a WebP animado (mejor compresión)
+- Lazy-load los GIFs en vez de pre-cachearlos todos
